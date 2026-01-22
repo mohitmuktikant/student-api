@@ -16,55 +16,51 @@ import (
 	"github.com/mohitmuktikant/students-api/internal/storage/sqlite"
 )
 
-func main () {
-	// load config
+func main() {
 	cfg := config.MustLoad()
+	
+	storage,err := sqlite.New(cfg)
 
-	// database setup 
-
-	storage, err := sqlite.New(cfg)
 	if err != nil {
 		log.Fatal(err)
 	}
 
-	slog.Info("storage initialized", slog.String("env", cfg.Env), slog.String("version", "1.0.0"))
+	slog.Info("Storage Initialized",slog.String("env",cfg.Env),slog.String("version","1.0.0"))
 
-	// setup router
 	router := http.NewServeMux()
 
-	router.HandleFunc("POST /api/students", student.New(storage))
-	// setup server
+	router.HandleFunc("POST /api/students",student.New(storage))
 
 	server := http.Server {
-		Addr: cfg.Addr,
-		Handler: router,
+   Addr: cfg.HTTPServer.Address,
+	 Handler: router,
 	}
 
-	slog.Info("server started", slog.String("address", cfg.Addr))
-	fmt.Printf("server started %s", cfg.Addr)
+	slog.Info("Server Started ",slog.String("Address",cfg.HTTPServer.Address))
+	fmt.Printf("Server Started %s", cfg.HTTPServer.Address)
 
-	done := make(chan os.Signal, 1)
+	done := make(chan os.Signal,1)
 
-	signal.Notify(done, os.Interrupt, syscall.SIGINT, syscall.SIGTERM)
+	signal.Notify(done,os.Interrupt,syscall.SIGINT,syscall.SIGTERM)
 
-	go func() {
-		err := server.ListenAndServe()
-		if err != nil {
-			log.Fatal("failed to start server")
-		}
+	go func ()  {
+			err := server.ListenAndServe()
+			if err != nil {
+				log.Fatal("Fail to Start Server")
+			}
 	} ()
+	
+	<-done
 
-	<- done
+	slog.Info("Shutting Down the Server")
 
-	slog.Info("shutting down the server")
 
-	ctx, cancel := context.WithTimeout(context.Background(), 5 * time.Second)
+	ctx,cancel := context.WithTimeout(context.Background(),5*time.Second)
 	defer cancel()
 
 	if err := server.Shutdown(ctx); err != nil {
-		slog.Error("failed to shutdown server", slog.String("error", err.Error()))
+		slog.Error("Failed to ShutDown Server",slog.String("error",err.Error()))
 	}
 
-	slog.Info("server shutdown successfully")
+	slog.Info("Server ShutDown Sucessfully")
 }
-
